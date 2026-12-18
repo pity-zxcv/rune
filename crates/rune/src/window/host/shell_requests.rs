@@ -119,7 +119,14 @@ impl Host {
         }
         #[cfg(target_os = "macos")]
         { w.native.prime.stop(); }
-        w.window.set_minimized(true);
+        #[cfg(target_os = "windows")]
+        {
+            crate::platform::win32::minimize_now(&w.window);
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            w.window.set_minimized(true);
+        }
         self.placement_watch.mark_dirty();
     }
 

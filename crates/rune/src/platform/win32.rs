@@ -64,7 +64,7 @@ pub(crate) use frame::request_inner_size;
 pub(crate) use frame::window_menu;
 pub(crate) use hide_now::hide_now;
 pub(crate) use placement::{
-    apply_window_frame, is_minimized_from_maximized, outer_size, restore_frame, restore_minimized,
+    apply_window_frame, is_minimized_from_maximized, minimize_now, outer_size, restore_frame, restore_minimized,
     set_outer_frame, window_placement_rects,
 };
 pub(crate) use window_options::{

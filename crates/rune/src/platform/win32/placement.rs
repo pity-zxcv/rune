@@ -14,7 +14,7 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect,
-    IsIconic, IsZoomed, SIZE_RESTORED, SW_MAXIMIZE, SW_RESTORE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    IsIconic, IsZoomed, SIZE_RESTORED, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
     SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetWindowLongPtrW,
     SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_SIZE, WPF_RESTORETOMAXIMIZED, WS_EX_TOOLWINDOW,
     WS_MAXIMIZE,
@@ -534,6 +534,30 @@ pub(crate) fn restore_minimized(window: &winit::window::Window, was_minimized_fr
     };
     if !still_iconic {
         window.set_minimized(false);
+    }
+}
+
+/// Minimizes `window` on Windows via a single `ShowWindow(hwnd, SW_MINIMIZE)`, then resyncs
+/// winit's cached flag once the OS state has landed (an empty-diff `set_minimized(true)`, zero
+/// extra `ShowWindow` calls — the mirror image of [`restore_minimized`]).
+///
+/// Avoids relying on `winit::window::Window::set_minimized(true)`'s diff machinery for the
+/// minimize itself: a window that ever passed through a minimize/restore cycle winit did not
+/// track (or a spurious `SC_MINIMIZE`) carries a stale `WindowFlags::MINIMIZED`, and the diff
+/// then comes up empty — the request silently no-ops. Frameless transparent windows that cloak
+/// and hide/show during startup hit exactly this: `Tx::minimize` ran the full chain to
+/// `set_minimized(true)` with zero OS effect while raw `SW_MINIMIZE` minimized the same hwnd
+/// at once.
+pub(crate) fn minimize_now(window: &winit::window::Window) {
+    let Some(hwnd) = super::hwnd(window) else { return };
+    // SAFETY: `ShowWindow` and `IsIconic` target a live top-level window owned by the
+    // event-loop thread.
+    let iconic = unsafe {
+        ShowWindow(hwnd, SW_MINIMIZE);
+        IsIconic(hwnd) != 0
+    };
+    if iconic {
+        window.set_minimized(true);
     }
 }
 
